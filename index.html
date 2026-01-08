@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Aufgaben zufällig verteilen</title>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --card: #12141a;
+      --text: #eaeef7;
+      --muted: #aab3c5;
+      --line: rgba(255,255,255,.10);
+      --btn: #ffffff;
+      --btnText: #0b0c10;
+      --btn2: rgba(255,255,255,.12);
+    }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 24px auto;
+      max-width: 980px;
+      padding: 0 16px;
+      background: radial-gradient(1200px 600px at 10% -10%, rgba(255,255,255,.10), transparent 60%),
+                  radial-gradient(1200px 600px at 90% 0%, rgba(120,180,255,.10), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+    }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: .2px; }
+    .sub { margin: 0 0 18px; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: var(--text);
+    }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(0,0,0,.25);
+      color: var(--text);
+      outline: none;
+      min-height: 260px;
+      resize: vertical;
+      line-height: 1.35;
+    }
+    textarea:focus {
+      border-color: rgba(255,255,255,.25);
+    }
+    .hint {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 14px 0;
+    }
+    button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 650;
+      letter-spacing: .2px;
+    }
+    .primary {
+      background: var(--btn);
+      color: var(--btnText);
+    }
+    .secondary {
+      background: var(--btn2);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+    .msg {
+      margin: 8px 0 0;
+      font-weight: 650;
+      color: #ff6b6b;
+      min-height: 22px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      padding: 10px 8px;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 650; }
+    .small { color: var(--muted); font-size: 13px; }
+    .footer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      opacity: .9;
+    }
+    @media (max-width: 840px) {
+      .grid { grid-template-columns: 1fr; }
+      textarea { min-height: 220px; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Aufgaben zufällig verteilen</h1>
+  <p class="sub">Gib 3 bis 9 Personen ein (eine Person pro Zeile) und verteile die Aufgaben zufällig.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Personen (3–9)</h2>
+      <textarea id="people" placeholder="Beispiel:
+Firas
+Amine
+Sarra"></textarea>
+      <div class="hint">Tipp: Namen einfach untereinander schreiben.</div>
+    </div>
+
+    <div class="card">
+      <h2>Aufgaben (vorgefüllt)</h2>
+      <textarea id="tasks"></textarea>
+      <div class="hint">Du kannst Aufgaben jederzeit anpassen (eine Aufgabe pro Zeile).</div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="assign">Zufällig verteilen</button>
+    <button class="secondary" id="copy">Ergebnis kopieren</button>
+    <button class="secondary" id="reset">Zurücksetzen</button>
+  </div>
+
+  <p id="msg" class="msg"></p>
+
+  <div class="card">
+    <h2>Ergebnis</h2>
+    <div id="result" class="small">Klicke auf „Zufällig verteilen“.</div>
+  </div>
+
+  <p class="footer">Speichert Personen & Aufgaben lokal im Browser (localStorage). Keine Daten werden hochgeladen.</p>
+
+<script>
+  const DEFAULT_TASKS = [
+  "Nachtschränkchen abräumen, bis Entsorgung weiterschieben ggf. auch desinfizieren und aufrüsten",
+  "BZ-Zeiten",
+  "12/18 Uhr-Infusionen",
+  "Wäschesäcke wechseln",
+  "„Klingeln“ in den Übergabezeiten",
+  "EK‘s aus dem Kühlschrank aussortieren",
+  "Müllsäcke aus dem Zimmer ausleeren",
+  "Standgefäße auskippen/ Waschschalen reinigen",
+  "Saubere Standgefäße/ Waschschalen in die Schränke räumen",
+  "CTX-Tonnen wechseln (keine Beutel auf den Deckel legen, CTX-Beutel gehören in die Tonne)",
+  "Schränke in den Versorgungsräumen auffüllen",
+  "Haltbarkeitsdaten kontrollieren",
+  "Infusomaten regelmäßig reinigen",
+  "Labortransporte",
+  "Kurven mit Bikini bestücken",
+  "Küche aufräumen bzw. nach dem Dienst sauber hinterlassen. Gläser etc. in die Spülmaschine räumen",
+  "Spülmaschine einräumen und ausräumen",
+  "Isowagen desinfizieren und auffüllen",
+  "Postfach",
+  "Longe/ Balkon ordentlich halten",
+  "BTM‘s zählen",
+  "Thermometerhüllen erneuert. Schränke und Schubladen in den Patientenzimmern ordentlich halten"
+];
+
+  const elPeople = document.getElementById("people");
+  const elTasks  = document.getElementById("tasks");
+  const elMsg    = document.getElementById("msg");
+  const elResult = document.getElementById("result");
+
+  const LS_KEYS = {
+    people: "aufgaben_verteiler_people",
+    tasks: "aufgaben_verteiler_tasks"
+  };
+
+  function loadSaved() {
+    const savedPeople = localStorage.getItem(LS_KEYS.people);
+    const savedTasks  = localStorage.getItem(LS_KEYS.tasks);
+
+    elPeople.value = savedPeople ?? "";
+    elTasks.value  = savedTasks ?? DEFAULT_TASKS.join("\n");
+  }
+
+  function saveCurrent() {
+    localStorage.setItem(LS_KEYS.people, elPeople.value);
+    localStorage.setItem(LS_KEYS.tasks,  elTasks.value);
+  }
+
+  function linesToList(text) {
+    return text
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function assignTasks(people, tasks) {
+    // Round-robin Zuweisung über zufällig gemischte Aufgaben
+    const shuffledTasks = shuffle([...tasks]);
+    const assignments = new Map(people.map(p => [p, []]));
+    shuffledTasks.forEach((task, idx) => {
+      const person = people[idx % people.length];
+      assignments.get(person).push(task);
+    });
+    return assignments;
+  }
+
+  function render(assignments) {
+    const rows = [];
+    for (const [person, tasks] of assignments.entries()) {
+      rows.push(`
+        <tr>
+          <td><strong>${escapeHtml(person)}</strong></td>
+          <td>${tasks.map(t => "• " + escapeHtml(t)).join("<br>") || "<span class='small'>—</span>"}</td>
+        </tr>
+      `);
+    }
+    elResult.innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Person</th><th>Aufgaben</th></tr>
+        </thead>
+        <tbody>${rows.join("")}</tbody>
+      </table>
+    `;
+  }
+
+  function escapeHtml(str) {
+    return str
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function makeCopyText(assignments) {
+    let out = "";
+    for (const [person, list] of assignments.entries()) {
+      out += person + "\n";
+      list.forEach(t => out += "  - " + t + "\n");
+      out += "\n";
+    }
+    return out.trim();
+  }
+
+  document.getElementById("assign").addEventListener("click", () => {
+    elMsg.textContent = "";
+    saveCurrent();
+
+    const people = linesToList(elPeople.value);
+    const tasks  = linesToList(elTasks.value);
+
+    if (people.length < 3 || people.length > 9) {
+      elMsg.textContent = "Bitte 3 bis 9 Personen eingeben.";
+      return;
+    }
+    if (tasks.length === 0) {
+      elMsg.textContent = "Bitte mindestens 1 Aufgabe eingeben.";
+      return;
+    }
+
+    const assignments = assignTasks(people, tasks);
+    window.__lastAssignments = assignments;
+    render(assignments);
+  });
+
+  document.getElementById("copy").addEventListener("click", async () => {
+    if (!window.__lastAssignments) {
+      elMsg.textContent = "Erst verteilen, dann kopieren.";
+      return;
+    }
+    elMsg.textContent = "";
+    const text = makeCopyText(window.__lastAssignments);
+    try {
+      await navigator.clipboard.writeText(text);
+      elMsg.style.color = "#7CFF9E";
+      elMsg.textContent = "Kopiert!";
+      setTimeout(() => {
+        elMsg.style.color = "#ff6b6b";
+        elMsg.textContent = "";
+      }, 1200);
+    } catch (e) {
+      // Fallback
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      elMsg.style.color = "#7CFF9E";
+      elMsg.textContent = "Kopiert!";
+      setTimeout(() => {
+        elMsg.style.color = "#ff6b6b";
+        elMsg.textContent = "";
+      }, 1200);
+    }
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    localStorage.removeItem(LS_KEYS.people);
+    localStorage.removeItem(LS_KEYS.tasks);
+    elPeople.value = "";
+    elTasks.value = DEFAULT_TASKS.join("\n");
+    elResult.innerHTML = "<div class='small'>Klicke auf „Zufällig verteilen“.</div>";
+    elMsg.textContent = "";
+  });
+
+  // Autosave beim Tippen
+  elPeople.addEventListener("input", saveCurrent);
+  elTasks.addEventListener("input", saveCurrent);
+
+  loadSaved();
+</script>
+</body>
+</html>
